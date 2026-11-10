@@ -1,4 +1,4 @@
-package com.housing.oth_nest.config;
+package com.housing.oth_nest.security;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Navigate, useNavigate } from 'react-router';
 import { useAuth } from '../context/AuthContext';
 import { FieldError } from '../components/FieldError';
 import { validateOthEmail, validatePassword } from '../utils/validation';
@@ -10,7 +10,7 @@ export function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null); // Track validation failures
   const [fieldErrors, setFieldErrors] = useState<{ email: string | null; password: string | null }>({ email: null, password: null });
-  const { login } = useAuth();
+  const { login, isAuthenticated } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -29,12 +29,17 @@ export function LoginPage() {
       navigate('/');
     } catch (error: any) {
       console.error('Login failed:', error);
-      // Catch the custom Error text thrown from AuthContext.tsx
+      // the backend's reason, e.g. "Invalid email or password" or that the server can't be reached
       setErrorMessage(error.message || 'Invalid university credentials. Try again.');
     } finally {
       setIsLoading(false);
     }
   };
+
+  // still logged in (valid session cookie), e.g. after opening /login again or pressing back
+  if (isAuthenticated) {
+    return <Navigate to="/" replace />;
+  }
 
   return (
       <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center px-4">

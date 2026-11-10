@@ -6,6 +6,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
@@ -17,6 +20,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 //a real server, Spring Boot's error page (/error) is only used outside of MockMvc
+//the requests log in first (seed user of data.sql), /offers needs a session and /error must stay readable for it
 //own in-memory database, the seed users of the other H2 tests' database would be inserted twice
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -35,7 +39,7 @@ class UnexpectedErrorResponseTest {
         when(offerService.searchOffers(any(), any(), any(), any(), any()))
                 .thenThrow(new IllegalStateException("Offer table is missing"));
 
-        ResponseEntity<Map> response = restTemplate.getForEntity("/offers", Map.class);
+        ResponseEntity<Map> response = getAsLoggedInUser("/offers");
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
         assertThat(response.getBody())
@@ -49,11 +53,23 @@ class UnexpectedErrorResponseTest {
         when(offerService.searchOffers(any(), any(), any(), any(), any()))
                 .thenThrow(new NoSuchMethodError("'OfferResponseDto DtoMapper.toOfferResponse(Offer)'"));
 
-        ResponseEntity<Map> response = restTemplate.getForEntity("/offers", Map.class);
+        ResponseEntity<Map> response = getAsLoggedInUser("/offers");
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
         assertThat(response.getBody())
                 .containsEntry("exception", "java.lang.NoSuchMethodError")
                 .containsEntry("message", "'OfferResponseDto DtoMapper.toOfferResponse(Offer)'");
+    }
+
+    private ResponseEntity<Map> getAsLoggedInUser(String path) {
+        ResponseEntity<Map> login = restTemplate.postForEntity("/auth/login",
+                Map.of("email", "max.mustermann@stud.oth-regensburg.de", "password", "password123"), Map.class);
+        assertThat(login.getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        //"JSESSIONID=...; Path=/; HttpOnly; SameSite=Strict" -> "JSESSIONID=..."
+        String sessionCookie = login.getHeaders().getFirst(HttpHeaders.SET_COOKIE).split(";", 2)[0];
+        HttpHeaders headers = new HttpHeaders();
+        headers.add(HttpHeaders.COOKIE, sessionCookie);
+        return restTemplate.exchange(path, HttpMethod.GET, new HttpEntity<>(headers), Map.class);
     }
 }

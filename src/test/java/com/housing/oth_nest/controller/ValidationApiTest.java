@@ -1,7 +1,8 @@
 package com.housing.oth_nest.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.housing.oth_nest.config.SecurityConfig;
+import com.housing.oth_nest.security.PasswordConfig;
+import com.housing.oth_nest.security.SecurityConfig;
 import com.housing.oth_nest.service.ApplicationService;
 import com.housing.oth_nest.service.ChatService;
 import com.housing.oth_nest.service.OfferService;
@@ -15,6 +16,8 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -37,7 +40,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 //sends incorrect requests through the real controllers and checks they are rejected before reaching a service
 @WebMvcTest(controllers = {OfferController.class, ApplicationController.class, ChatController.class})
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, PasswordConfig.class})
+//the endpoints need a logged-in session, the requests run as a logged-in student
+@WithMockUser(roles = "STUDENT")
 class ValidationApiTest {
 
     @Autowired
@@ -51,6 +56,9 @@ class ValidationApiTest {
     private ApplicationService applicationService;
     @MockBean
     private ChatService chatService;
+    //the real one reads the users table, which this web-layer test has no repository for
+    @MockBean
+    private UserDetailsService userDetailsService;
 
     private static final LocalDate TODAY = LocalDate.now();
 

@@ -1,6 +1,46 @@
-import { fetchOrThrow } from "./apiError";
+import { ApiError, SERVER_UNREACHABLE, apiErrorFromResponse, fetchOrThrow } from "./apiError";
 
-const API_BASE_URL = 'http://localhost:8080'; // Change to your Spring Boot port
+export const API_BASE_URL = 'http://localhost:8080'; // Change to your Spring Boot port
+
+// The user of the session, as AuthController answers /auth/login and /auth/me
+export interface AuthUserResponse {
+    userId: number;
+    name: string;
+    email: string;
+    role: 'STUDENT' | 'EMPLOYEE' | 'ADMIN';
+    message?: string;
+}
+
+// Session login: the backend keeps the user in its HTTP session, the browser keeps the JSESSIONID cookie
+// (HttpOnly, JavaScript never sees it) and sends it with every request made with credentials: 'include'
+export const authApi = {
+    async login(email: string, password: string): Promise<AuthUserResponse> {
+        const response = await fetchOrThrow(`${API_BASE_URL}/auth/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password }),
+        });
+        return response.json();
+    },
+
+    // The user of the current session cookie, null when there is no valid session (401)
+    async currentUser(): Promise<AuthUserResponse | null> {
+        let response: Response;
+        try {
+            response = await fetch(`${API_BASE_URL}/auth/me`, { credentials: 'include' });
+        } catch {
+            throw new ApiError(SERVER_UNREACHABLE);
+        }
+        if (response.status === 401) return null;
+        if (!response.ok) throw await apiErrorFromResponse(response);
+        return response.json();
+    },
+
+    // Ends the session on the server and removes the cookie
+    async logout(): Promise<void> {
+        await fetchOrThrow(`${API_BASE_URL}/auth/logout`, { method: 'POST' });
+    },
+};
 
 export interface OfferResponse {
     id: number;
@@ -116,7 +156,9 @@ export const apiService = {
     },
 
     async hasUserApplied(offerId: string, userId: string): Promise<boolean> {
-        const response = await fetch(`${API_BASE_URL}/applications/has-applied?offerId=${offerId}&userId=${userId}`);
+        const response = await fetch(`${API_BASE_URL}/applications/has-applied?offerId=${offerId}&userId=${userId}`, {
+            credentials: 'include',
+        });
         if (!response.ok) return false;
         return response.json();
     },
@@ -127,11 +169,11 @@ export const apiService = {
     },
 
     async markNotificationAsRead(id: string) {
-        await fetch(`${API_BASE_URL}/notifications/${id}/read`, { method: 'PATCH' });
+        await fetch(`${API_BASE_URL}/notifications/${id}/read`, { method: 'PATCH', credentials: 'include' });
     },
 
     async markAllNotificationsAsRead(userId: string) {
-        await fetch(`${API_BASE_URL}/notifications/user/${userId}/read-all`, { method: 'PATCH' });
+        await fetch(`${API_BASE_URL}/notifications/user/${userId}/read-all`, { method: 'PATCH', credentials: 'include' });
     },
 
     // 1. Get all chats for the logged in user
@@ -154,6 +196,7 @@ export const apiService = {
     async markChatAsRead(chatId: string | number, userId: string | number): Promise<void> {
         await fetch(`${API_BASE_URL}/chats/${chatId}/read?userId=${userId}`, {
             method: 'PATCH',
+            credentials: 'include',
         });
     },
 

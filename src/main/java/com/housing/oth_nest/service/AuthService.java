@@ -2,7 +2,6 @@ package com.housing.oth_nest.service;
 
 import com.housing.oth_nest.dto.AuthResponse;
 import com.housing.oth_nest.dto.DtoMapper;
-import com.housing.oth_nest.dto.LoginRequest;
 import com.housing.oth_nest.dto.RegisterRequest;
 import com.housing.oth_nest.exception.BadRequestException;
 import com.housing.oth_nest.model.EmployeeProfile;
@@ -13,6 +12,8 @@ import com.housing.oth_nest.repository.UserRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Optional;
 
 @Service
 public class AuthService {
@@ -46,15 +47,10 @@ public class AuthService {
         return DtoMapper.toAuthResponse(user, "Registration successful");
     }
 
-    public AuthResponse login(LoginRequest request) {
-        User user = userRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> new BadRequestException("Invalid email or password"));
-
-        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
-            throw new BadRequestException("Invalid email or password");
-        }
-
-        return DtoMapper.toAuthResponse(user, "Login successful");
+    //the login itself is SessionAuthenticationService (Spring Security), this reads the logged-in user for /auth/me
+    @Transactional(readOnly = true)
+    public Optional<User> findUser(Long id) {
+        return userRepository.findById(id);
     }
 
     private void attachRoleProfile(User user, RegisterRequest request) {

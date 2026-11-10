@@ -42,14 +42,20 @@ export const apiErrorFromResponse = async (response: Response): Promise<ApiError
     return new ApiError(reasonFromBody(response.status, body), response.status);
 };
 
+// Fired when the backend answers 401: the session cookie is missing, expired or was logged out.
+// AuthContext listens for it and sends the user back to the login page.
+export const SESSION_EXPIRED_EVENT = 'oth:session-expired';
+
 // fetch that throws an ApiError with the server's reason when the request fails
+// credentials: 'include' sends the session cookie along, the API runs on another port (localhost:8080)
 export const fetchOrThrow = async (url: string, init?: RequestInit): Promise<Response> => {
     let response: Response;
     try {
-        response = await fetch(url, init);
+        response = await fetch(url, { credentials: 'include', ...init });
     } catch {
         throw new ApiError(SERVER_UNREACHABLE);
     }
+    if (response.status === 401) window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
     if (!response.ok) throw await apiErrorFromResponse(response);
     return response;
 };

@@ -12,7 +12,7 @@ export function ProfilePage() {
   };
 
   const getRoleLabel = (role: string) => {
-    const labels = { student: 'Student', worker: 'Employee' };
+    const labels = { student: 'Student', worker: 'Employee', admin: 'Administrator' };
     return labels[role as keyof typeof labels] || role;
   };
 
@@ -52,27 +52,32 @@ export function ProfilePage() {
               <p className="text-gray-900 ml-8">{getRoleLabel(user.role)}</p>
             </div>
 
-            <div className="p-4 bg-gray-50 rounded-lg">
-              <div className="flex items-center gap-3 mb-2">
-                <User size={20} className="text-gray-600" />
-                <span className="text-sm font-medium text-gray-700">Gender</span>
-              </div>
-              <p className="text-gray-900 ml-8">{getGenderLabel(user.gender)}</p>
-            </div>
+            {/* the backend doesn't store gender and date of birth yet */}
+            {user.gender && (
+                <div className="p-4 bg-gray-50 rounded-lg">
+                  <div className="flex items-center gap-3 mb-2">
+                    <User size={20} className="text-gray-600" />
+                    <span className="text-sm font-medium text-gray-700">Gender</span>
+                  </div>
+                  <p className="text-gray-900 ml-8">{getGenderLabel(user.gender)}</p>
+                </div>
+            )}
 
-            <div className="p-4 bg-gray-50 rounded-lg">
-              <div className="flex items-center gap-3 mb-2">
-                <Calendar size={20} className="text-gray-600" />
-                <span className="text-sm font-medium text-gray-700">Date of Birth</span>
-              </div>
-              <p className="text-gray-900 ml-8">
-                {new Date(user.dateOfBirth).toLocaleDateString('de-DE', {
-                  day: '2-digit',
-                  month: 'long',
-                  year: 'numeric',
-                })}
-              </p>
-            </div>
+            {user.dateOfBirth && (
+                <div className="p-4 bg-gray-50 rounded-lg">
+                  <div className="flex items-center gap-3 mb-2">
+                    <Calendar size={20} className="text-gray-600" />
+                    <span className="text-sm font-medium text-gray-700">Date of Birth</span>
+                  </div>
+                  <p className="text-gray-900 ml-8">
+                    {new Date(user.dateOfBirth).toLocaleDateString('de-DE', {
+                      day: '2-digit',
+                      month: 'long',
+                      year: 'numeric',
+                    })}
+                  </p>
+                </div>
+            )}
           </div>
 
           <div className="bg-blue-50 rounded-lg p-4">

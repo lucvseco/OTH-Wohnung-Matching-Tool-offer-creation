@@ -203,7 +203,9 @@ export function OffersProvider({ children }: { children: ReactNode }) {
       await axios.post('http://localhost:8080/offers', formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
-        }
+        },
+        // sends the session cookie, the API runs on another port
+        withCredentials: true,
       });
       await refreshOffers();
     } catch (err) {

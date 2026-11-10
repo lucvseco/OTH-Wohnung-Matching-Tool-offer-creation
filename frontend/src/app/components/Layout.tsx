@@ -15,8 +15,8 @@ export function Layout() {
         0
     );
 
-    const handleLogout = () => {
-        logout();
+    const handleLogout = async () => {
+        await logout();
         navigate('/login');
     };
 

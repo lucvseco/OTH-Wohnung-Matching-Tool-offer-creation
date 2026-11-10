@@ -10,6 +10,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -46,6 +47,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @TestPropertySource(properties = {
         "app.uploads.dir=target/test-uploads",
         "spring.datasource.url=jdbc:h2:mem:photo-upload;DB_CLOSE_DELAY=-1"})
+//every API call needs a logged-in session (security.SecurityConfig), these tests run as a logged-in student
+@WithMockUser(roles = "STUDENT")
 class OfferPhotoUploadTest {
 
     private static final Path UPLOAD_DIR = Paths.get("target/test-uploads").toAbsolutePath().normalize();

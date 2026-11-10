@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { LoginPage } from '../app/pages/LoginPage';
 
-const { login, navigate } = vi.hoisted(() => ({ login: vi.fn(), navigate: vi.fn() }));
+const { login, navigate, auth } = vi.hoisted(() => ({ login: vi.fn(), navigate: vi.fn(), auth: { isAuthenticated: false } }));
 
-vi.mock('../app/context/AuthContext', () => ({ useAuth: () => ({ login }) }));
+vi.mock('../app/context/AuthContext', () => ({ useAuth: () => ({ login, isAuthenticated: auth.isAuthenticated }) }));
 vi.mock('react-router', async (importOriginal) => ({
     ...(await importOriginal<typeof import('react-router')>()),
     useNavigate: () => navigate,
@@ -14,6 +15,7 @@ vi.mock('react-router', async (importOriginal) => ({
 beforeEach(() => {
     login.mockReset();
     navigate.mockReset();
+    auth.isAuthenticated = false;
 });
 
 async function submit(email: string, password: string) {
@@ -44,5 +46,31 @@ describe('LoginPage rejects incorrect values', () => {
         await submit('max.mustermann@stud.oth-regensburg.de', 'password123');
         expect(login).toHaveBeenCalledWith('max.mustermann@stud.oth-regensburg.de', 'password123');
         await waitFor(() => expect(navigate).toHaveBeenCalledWith('/'));
+    });
+});
+
+describe('LoginPage with the backend session', () => {
+    it('shows the reason the backend rejected the login', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        login.mockRejectedValue(new Error('Invalid email or password'));
+        await submit('max.mustermann@stud.oth-regensburg.de', 'wrong-password');
+
+        expect(await screen.findByText('Invalid email or password')).toBeInTheDocument();
+        expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('sends a user who is still logged in to the feed', () => {
+        auth.isAuthenticated = true;
+        render(
+            <MemoryRouter initialEntries={['/login']}>
+                <Routes>
+                    <Route path="/login" element={<LoginPage />} />
+                    <Route path="/" element={<p>feed</p>} />
+                </Routes>
+            </MemoryRouter>
+        );
+
+        expect(screen.getByText('feed')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /sign in/i })).not.toBeInTheDocument();
     });
 });

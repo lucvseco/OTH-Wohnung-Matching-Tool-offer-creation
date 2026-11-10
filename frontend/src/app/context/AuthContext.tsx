@@ -1,61 +1,91 @@
-import { createContext, useContext, useState, ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
+import { authApi, AuthUserResponse } from '../../services/api';
+import { SESSION_EXPIRED_EVENT } from '../../services/apiError';
+
+export type UserRole = 'student' | 'worker' | 'admin';
 
 export interface User {
   id: string;
   email: string;
   name: string;
-  gender: 'male' | 'female' | 'diverse';
-  dateOfBirth: string;
-  role: 'student' | 'worker';
+  role: UserRole;
+  // not stored by the backend yet, the profile page only shows them when present
+  gender?: 'male' | 'female' | 'diverse';
+  dateOfBirth?: string;
 }
 
 interface AuthContextType {
   user: User | null;
   login: (email: string, password: string) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
   isAuthenticated: boolean;
+  // true while the app asks the backend whether the session cookie is still valid (after a page reload)
+  isLoading: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+const ROLES: Record<AuthUserResponse['role'], UserRole> = {
+  STUDENT: 'student',
+  EMPLOYEE: 'worker',
+  ADMIN: 'admin',
+};
+
+export const toUser = (response: AuthUserResponse): User => ({
+  id: String(response.userId),
+  email: response.email,
+  name: response.name,
+  role: ROLES[response.role] ?? 'student',
+});
+
+// The login lives in the backend's HTTP session (JSESSIONID cookie), not in React state:
+// on every page load the provider asks /auth/me who is logged in, so a reload keeps the user logged in
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const login = async (email: string, password: string) => {
-    // Mock login - simulates SSO from university portal
-    await new Promise(resolve => setTimeout(resolve, 800));
+  useEffect(() => {
+    let cancelled = false;
+    authApi.currentUser()
+        .then(response => {
+          if (!cancelled) setUser(response ? toUser(response) : null);
+        })
+        .catch(err => {
+          // backend not reachable: treat as logged out, the login page shows the reason on the next try
+          console.error('Could not restore the session:', err);
+          if (!cancelled) setUser(null);
+        })
+        .finally(() => {
+          if (!cancelled) setIsLoading(false);
+        });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
-    // Normalize inputs to prevent whitespace or case-sensitivity mismatch bugs
-    const trimmedEmail = email.trim().toLowerCase();
+  // any API call answered with 401 means the session is gone (expired after 30 minutes, logged out elsewhere)
+  useEffect(() => {
+    const onSessionExpired = () => setUser(null);
+    window.addEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
+  }, []);
 
-    // Condition validation matching your clean data.sql values
-    if (trimmedEmail === 'max.mustermann@stud.oth-regensburg.de' && password === 'password123') {
-      setUser({
-        id: '1',
-        email: trimmedEmail,
-        name: 'Max Mustermann',
-        gender: 'male',
-        dateOfBirth: '2000-03-15',
-        role: 'student',
-      });
-    } else if (trimmedEmail === 'anna.schmidt@stud.oth-regensburg.de' && password === 'secure456') {
-      setUser({
-        id: '2',
-        email: trimmedEmail,
-        name: 'Anna Schmidt',
-        gender: 'female',
-        dateOfBirth: '2001-07-22',
-        role: 'student',
-      });
-    } else {
-      // This error instance gets handled directly inside the catch block of your LoginPage.tsx
-      throw new Error('Invalid OTH Portal credentials. Please check your email or password.');
+  // throws an ApiError with the backend's reason (e.g. "Invalid email or password"), LoginPage shows it
+  const login = useCallback(async (email: string, password: string) => {
+    const response = await authApi.login(email.trim(), password);
+    setUser(toUser(response));
+  }, []);
+
+  const logout = useCallback(async () => {
+    try {
+      await authApi.logout();
+    } catch (err) {
+      // the local logout still happens, the server session runs out on its own
+      console.error('Logout request failed:', err);
+    } finally {
+      setUser(null);
     }
-  };
-
-  const logout = () => {
-    setUser(null);
-  };
+  }, []);
 
   return (
       <AuthContext.Provider
@@ -64,6 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             login,
             logout,
             isAuthenticated: !!user,
+            isLoading,
           }}
       >
         {children}
