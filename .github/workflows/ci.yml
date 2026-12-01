@@ -34,10 +34,10 @@ jobs:
           --health-retries 10
 
     env:
-      # override the credentials in application.properties for the CI database
-      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/oth_nest_db
-      SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: postgres
+      # read only by application.properties (not by the h2 profile), so the H2 tests are unaffected
+      DB_URL: jdbc:postgresql://localhost:5432/oth_nest_db
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
 
     steps:
       - uses: actions/checkout@v4
