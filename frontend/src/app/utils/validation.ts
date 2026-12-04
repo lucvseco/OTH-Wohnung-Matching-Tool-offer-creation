@@ -33,7 +33,7 @@ export const hasErrors = (errors: Record<string, string | null | undefined>) =>
     Object.values(errors).some(Boolean);
 
 const hasMaxDecimals = (value: number, decimals: number) => {
-    const scaled = value * 10 ** decimals;
+    const scaled = value * 10 * decimals;
     return Math.abs(Math.round(scaled) - scaled) < 1e-6;
 };
 

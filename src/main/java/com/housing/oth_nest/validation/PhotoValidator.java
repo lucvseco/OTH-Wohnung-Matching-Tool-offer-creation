@@ -43,9 +43,6 @@ public final class PhotoValidator {
     public static String validate(MultipartFile file) {
         String name = file.getOriginalFilename() != null ? file.getOriginalFilename() : "file";
 
-        if (file.isEmpty()) {
-            throw new BadRequestException("\"" + name + "\" is empty.");
-        }
         if (file.getSize() > PHOTO_SIZE_MAX) {
             throw new BadRequestException("\"" + name + "\" is larger than " + PHOTO_SIZE_MAX / (1024 * 1024) + " MB.");
         }
